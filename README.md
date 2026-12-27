@@ -28,7 +28,6 @@
 
 `Actual −₹6.32L` → `With fee −₹3.7L` → `+ Stop Gurugram & Hyderabad +₹0.6L`
 
-*The last two figures are estimates.*
 
 **Review in 4 weeks:** keep 2 stores if margin per order is ₹0 or more and on-time rate falls by 2 points at most. Otherwise, consider pausing nights there.
 

@@ -241,3 +241,93 @@ with card(r2[3], "h", "Night order forecast, next 4 weeks"):
     fig.update_xaxes(visible=False)
     fig.update_yaxes(showgrid=False)
     draw(fig)
+
+
+# ---------- 8. do night users also order more during the day? ----------
+@st.cache_data
+def day_orders():
+    users = pd.read_csv(ROOT / "data" / "experiment_assignment.csv")
+    after, before = df[df.week >= 9], df[df.week < 9]
+    night_ids = set(after[after.night].customer_id)
+    users["Users"] = np.where(users.customer_id.isin(night_ids), "Ordered at night", "Did not order at night")
+    for name, d in [("Before launch", before), ("After launch", after)]:
+        users[name] = users.customer_id.map(d[~d.night].groupby("customer_id").size()).fillna(0)
+    return users.groupby("Users")[["Before launch", "After launch"]].mean().round(2).reset_index()
+
+
+bonus = st.columns(2)
+with bonus[0], st.container(key="card_day", height=360, border=False):
+    text("head", "Do night users order more during the day too?")
+    st.markdown("**No clear effect.** Day orders barely changed for night users.")
+    t = day_orders()
+    fig = go.Figure()
+    for column, color in [("Before launch", GREY), ("After launch", NAVY)]:
+        fig.add_bar(x=t.Users, y=t[column], name=column, marker_color=color,
+                    text=t[column].map("{:.2f}".format), textposition="outside")
+    style(fig, 190).update_yaxes(visible=False, range=[0, 4.8])
+    draw(fig)
+    text("note", "Day orders per user, 8 weeks before and after launch. Difference in change: -0.05 "
+                 "(95% interval -0.11 to +0.01), not significant. Night users were not randomly chosen.")
+
+
+# ---------- 9. ask the data (keyword based, no AI model) ----------
+def answer(question):
+    q = question.lower()
+    words = [
+        ("Margin per order", ["margin per order", "profit per order", "lose per order"]),
+        ("Total margin", ["margin", "profit", "loss"]),
+        ("Average order value", ["order value", "aov", "basket"]),
+        ("On-time rate", ["on-time", "on time", "ontime"]),
+        ("Repeat rate", ["repeat"]),
+        ("Sales (GMV)", ["sales", "gmv", "revenue"]),
+        ("Orders", ["how many orders", "number of orders", "orders"]),
+    ]
+    metric = next((name for name, keys in words if any(k in q for k in keys)), None)
+    unsupported = ["why", "refund", "forecast", "next", "should", "store", "rider", "customer", "hour",
+                   "week", "month", "yesterday", "today", "best", "worst", "highest", "lowest", "most", "least"]
+    if metric is None or any(w in q for w in unsupported):
+        return ("I can answer orders, sales, margin, margin per order, order value, on-time rate and repeat rate. "
+                "You can add a city, night or day, and free delivery or control. "
+                "Example: *margin per order at night in Mumbai*.")
+    d = df[df.week >= 9]
+    scope = []
+    cities = [c for c in sorted(df.city.unique()) if c.lower() in q]
+    if cities:
+        d = d[d.city.isin(cities)]
+        scope.append(" and ".join(cities))
+    night, day = "night" in q, "day" in q.replace("today", "")
+    if night != day:
+        d = d[d.night == night]
+        scope.append("night orders" if night else "day orders")
+    free, ctrl = "free" in q, "control" in q
+    if free != ctrl:
+        d = d[d.experiment_group == ("free_delivery" if free else "control")]
+        scope.append("free delivery group" if free else "control group")
+    if d.empty:
+        return "No orders match that question."
+    _, calc, fmt = next(m for m in METRICS if m[0] == metric)
+    return f"**{metric}: {fmt(calc(d))}** ({', '.join(scope) or 'all orders'}, since launch)"
+
+
+EXAMPLES = ["Orders in Mumbai", "Sales in Bengaluru", "On-time at night"]
+
+
+def pick(example):
+    st.session_state.asked = example
+
+
+def typed():
+    st.session_state.asked = st.session_state.box
+
+
+with bonus[1], st.container(key="card_ask", height=360, border=False):
+    text("head", "Ask the data")
+    text("note", "Pick an example or type a question. Answers cover the weeks since launch.")
+    for i, (column, example) in enumerate(zip(st.columns(3), EXAMPLES)):
+        column.button(example, key=f"ex{i}", on_click=pick, args=(example,), width="stretch")
+    st.chat_input("Type your question", key="box", on_submit=typed)
+    if "asked" in st.session_state:
+        with st.chat_message("user"):
+            st.write(st.session_state.asked)
+        with st.chat_message("assistant"):
+            st.markdown(answer(st.session_state.asked))

@@ -193,5 +193,8 @@ streamlit run app.py
  
 ---
  
-**Arpita Shekhar** · [GitHub](https://github.com/ShekharArpita369)
+**Arpita Shekhar** · 
+[GitHub repository](https://github.com/ShekharArpita369)
+[Linkdedin profile](https://www.linkedin.com/in/arpita-shekhar3/)
+
  
